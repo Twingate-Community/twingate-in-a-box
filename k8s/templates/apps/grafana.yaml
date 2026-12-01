@@ -1,8 +1,7 @@
 {{- if .Values.apps.grafana }}
 {{- $grafana := dict "ctx" . "app" "grafana" }}
 {{- $prometheus := dict "ctx" . "app" "prometheus" }}
-# Grafana verifies the Twingate token itself rather than trusting a header.
-# https://www.twingate.com/docs/web-app-grafana
+# Signs users in from the Twingate token. https://www.twingate.com/docs/web-app-grafana
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -40,12 +39,10 @@ spec:
               value: "true"
             - name: GF_AUTH_DISABLE_LOGIN_FORM
               value: "true"
-            # Twingate group to Grafana role. The admin group only appears in the
-            # token because it is granted this Resource (access.yaml).
+            # Admin group members are Admins, everyone else is a Viewer.
             - name: GF_AUTH_JWT_ROLE_ATTRIBUTE_PATH
               value: {{ printf "contains(user.groups[*], '%s') && 'Admin' || 'Viewer'" .Values.adminGroup | quote }}
-            # Checked against Twingate's public keys, so a forged token fails on
-            # its signature rather than on where it came from.
+            # Twingate's public keys, to verify the token.
             - name: GF_AUTH_JWT_JWK_SET_URL
               value: {{ printf "https://%s.%s/api/v1/jwk/ec" (include "tiac.network" .) (.Values.operator.twingateOperator.host | default "twingate.com") | quote }}
           ports:
@@ -72,14 +69,12 @@ spec:
             - name: dashboards
               mountPath: /etc/dashboards
       volumes:
-        # A demo: users and settings start over when the pod does.
         - name: data
           emptyDir: {}
         - name: provisioning
           configMap:
             name: grafana-provisioning
-        # Both dashboards in one directory: ours for the Connector, and the
-        # Gateway chart's own.
+        # The Connector dashboard and the Gateway chart's own.
         - name: dashboards
           projected:
             sources:
@@ -104,7 +99,7 @@ spec:
       port: 3000
       targetPort: http
 ---
-# Scrapes the Gateway and the Connector. Not published: only Grafana reads it.
+# Scrapes the Gateway and Connector metrics for Grafana.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -173,8 +168,8 @@ spec:
       port: 9090
       targetPort: http
 ---
-# Stable scrape targets. The Gateway chart's own Service only exposes its TLS
-# port, and the operator creates no Service for the Connector at all.
+# Metrics Services. The Gateway's own Service doesn't expose its metrics port,
+# and the Connector has no Service.
 apiVersion: v1
 kind: Service
 metadata:
@@ -183,7 +178,6 @@ metadata:
     {{- include "tiac.labels" . | nindent 4 }}
 spec:
   selector:
-    # The Gateway chart's selector labels: its chart name and this release.
     app.kubernetes.io/name: gateway
     app.kubernetes.io/instance: {{ .Release.Name }}
   ports:
@@ -199,7 +193,6 @@ metadata:
     {{- include "tiac.labels" . | nindent 4 }}
 spec:
   selector:
-    # Set by the operator on the pod of the TwingateConnector in connector.yaml.
     connector.twingate.com/name: twingate-in-a-cluster-connector
   ports:
     - name: metrics

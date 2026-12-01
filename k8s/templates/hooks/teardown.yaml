@@ -1,22 +1,9 @@
 {{- /*
-Deletes the chart's Twingate objects before Helm removes anything.
-
-On uninstall, Helm deletes kinds it does not know last, and every Twingate
-custom resource is one of them. By then the operator is gone, so their
-finalizers never run: they hang in Terminating and their counterparts stay in
-Twingate. Running this first, while the operator is still up, lets it delete
-each one in Twingate as it goes.
-
-Order matters because Twingate refuses to delete anything still in use: grants
-before Resources, Resources before the Gateway, the Gateway before its CA. Each
-step is its own init container, run in turn, because the kubectl image has no
-shell. kubectl delete waits for finalizers by default.
-
-The operator chart has its own pre-delete Job, which deletes only the Gateway,
-its CA and the cluster Resource, with a 30s timeout. Run first, it would try to
-delete the Gateway while the Web Apps still use it, Twingate would refuse, and the
-uninstall would fail. This Job's lower weight puts it first, so that one finds
-nothing left to do.
+Deletes the chart's Twingate objects on uninstall, while the operator is still
+running to remove them from Twingate. Twingate refuses to delete anything still
+in use, so the steps run in dependency order, one init container each (the
+kubectl image has no shell). Runs before the operator chart's own cleanup Job,
+which would fail deleting the Gateway while Web Apps still use it.
 */ -}}
 {{- define "tiac.teardownStep" -}}
 - name: {{ .name }}
@@ -38,8 +25,7 @@ metadata:
     {{- include "tiac.labels" . | nindent 4 }}
   annotations:
     helm.sh/hook: pre-delete
-    # Before the operator chart's own cleanup Job, at weight 0. After the hook
-    # RBAC, at -10.
+    # After the hook RBAC (-10), before the operator's cleanup Job (0).
     helm.sh/hook-weight: "-5"
     helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
 spec:
@@ -56,8 +42,7 @@ spec:
         runAsUser: 65532
       initContainers:
         {{- include "tiac.teardownStep" (dict "ctx" . "name" "access" "args" (include "tiac.deleteAll" "twingateresourceaccesses" | fromJsonArray)) | nindent 8 }}
-        # Unpublish the annotated Services first. Otherwise the operator would
-        # rebuild the Resources it made from them as soon as they were deleted.
+        # Unpublish the Services first, or the operator recreates their Resources.
         {{- include "tiac.teardownStep" (dict "ctx" . "name" "unpublish" "args" (list "annotate" "services" "--selector=app.kubernetes.io/part-of=twingate-in-a-cluster" "resource.twingate.com=false" "--overwrite")) | nindent 8 }}
         {{- include "tiac.teardownStep" (dict "ctx" . "name" "resources" "args" (include "tiac.deleteAll" "twingateresources" | fromJsonArray)) | nindent 8 }}
         {{- include "tiac.teardownStep" (dict "ctx" . "name" "gateways" "args" (include "tiac.deleteAll" "twingategateways" | fromJsonArray)) | nindent 8 }}

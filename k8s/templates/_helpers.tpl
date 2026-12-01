@@ -1,24 +1,20 @@
-{{/* The namespace everything is installed into. Fixed, so the operator can be scoped to it. */}}
 {{- define "tiac.namespace" -}}
 twingate-in-a-cluster
 {{- end }}
 
-{{/* Domain every published app is aliased under. The Gateway's wildcard covers it. */}}
 {{- define "tiac.domain" -}}
 cluster.internal
 {{- end }}
 
-{{/* The Gateway every Web App points at, named by fullnameOverride in values.yaml. */}}
 {{- define "tiac.gatewayName" -}}
 {{- .Values.operator.gateway.fullnameOverride }}
 {{- end }}
 
-{{/* The TwingateResource the Gateway subchart creates for the cluster's API server. */}}
 {{- define "tiac.kubernetesResourceName" -}}
 {{- printf "%s-resource" (include "tiac.gatewayName" .) }}
 {{- end }}
 
-{{/* The operator names the TwingateResource it builds from an annotated Service <service>-resource. */}}
+{{/* The operator names a Service's Resource <service>-resource. */}}
 {{- define "tiac.serviceResourceName" -}}
 {{- printf "%s-resource" . }}
 {{- end }}
@@ -44,10 +40,7 @@ helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version }}
 app.kubernetes.io/name: {{ .app }}
 {{- end }}
 
-{{/*
-Annotations that publish a Service as a Twingate Web App behind the chart's Gateway.
-Call with (dict "ctx" $ "name" "echo" "headers" (dict ...)).
-*/}}
+{{/* Publishes a Service as a Web App. Call with (dict "ctx" $ "name" "echo" "headers" (dict ...)). */}}
 {{- define "tiac.webAppAnnotations" -}}
 {{- $ctx := .ctx -}}
 resource.twingate.com: "true"
@@ -68,12 +61,10 @@ resource.twingate.com/requestHeaderRewrites: {{ toJson . | quote }}
 {{- end }}
 {{- end }}
 
-{{/* The URL a user opens for a Web App. */}}
 {{- define "tiac.webAppURL" -}}
 {{- printf "%s://%s.%s" (ternary "https" "http" .ctx.Values.tls) .name (include "tiac.domain" .ctx) }}
 {{- end }}
 
-{{/* Restricted pod security, shared by everything the chart runs itself. */}}
 {{- define "tiac.podSecurityContext" -}}
 runAsNonRoot: true
 seccompProfile:

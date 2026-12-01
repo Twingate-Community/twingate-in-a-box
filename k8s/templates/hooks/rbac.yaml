@@ -1,8 +1,4 @@
-{{- /*
-Identity for the teardown Job. Created as hooks themselves so they exist before
-the Job runs and are gone afterwards, and weighted to come first. Namespaced
-only: the Job touches nothing outside the release namespace.
-*/ -}}
+{{- /* Permissions for the teardown Job, created just before it runs. */ -}}
 {{- define "tiac.hookAnnotations" -}}
 helm.sh/hook: pre-delete
 helm.sh/hook-weight: "-10"
@@ -17,8 +13,6 @@ metadata:
   annotations:
     {{- include "tiac.hookAnnotations" . | nindent 4 }}
 ---
-# Tears the chart's Twingate objects down in order, while the operator is still
-# running to clear their finalizers.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:

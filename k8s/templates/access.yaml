@@ -1,11 +1,6 @@
 {{- /*
-Who may reach each Resource. A Resource nobody is granted is invisible in the
-Client. Everyone exists in every tenant, so a trial account works with no setup.
-
-The admin group gets its own grant on the cluster and Grafana, on top of
-Everyone's, because the Gateway passes on only the groups that grant access to
-the Resource. Without it, the admin group would never reach Kubernetes RBAC or
-Grafana's role mapping.
+Who can reach each Resource. The admin group needs its own grants on the
+cluster and Grafana: the Gateway only passes on groups that grant access.
 */ -}}
 {{- $grants := list
   (dict "key" "cluster" "resource" (include "tiac.kubernetesResourceName" .) "admins" true)

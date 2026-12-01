@@ -1,6 +1,5 @@
 {{- $labels := dict "ctx" . "app" "echo" }}
-# Echoes the request back at /headers. The fastest way to see what the Gateway
-# injects, and to tell "the Gateway isn't injecting" from "my app isn't reading it".
+# Shows the headers the Gateway adds, at /headers.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -38,8 +37,7 @@ spec:
             {{- include "tiac.containerSecurityContext" . | nindent 12 }}
             readOnlyRootFilesystem: true
 ---
-# Published through the Gateway as a Web App. The Authorization rewrite is
-# per Resource, so only this app sees the token: /headers renders all of it.
+# Published as a Web App. Only echo and Grafana are given the signed token.
 apiVersion: v1
 kind: Service
 metadata:

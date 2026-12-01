@@ -1,6 +1,4 @@
-# Created empty: the operator can name a group but not add members. Its members
-# get cluster-admin (rbac.yaml) and Grafana's Admin role, so adding yourself in
-# the Admin Console is how you watch access change.
+# Created empty. Add members in the Admin Console.
 apiVersion: twingate.com/v1beta
 kind: TwingateGroup
 metadata:

@@ -1,15 +1,6 @@
-# Kubernetes RBAC for people arriving through the Gateway. The Gateway
-# impersonates each user as their Twingate email, with their Twingate groups, so
-# these bind Twingate group names directly.
-#
-# The two ends of group-based access:
-#   Everyone     read-only, and only in this namespace. view leaves out Secrets.
-#   admin group  cluster-admin, for the few users added in the Admin Console.
-#
-# Deliberately not edit for Everyone, even here: edit can read Secrets (the
-# operator's API token, the Connector tokens, the Gateway's TLS key) and run
-# pods as any ServiceAccount in the namespace, including the Gateway's, which
-# can impersonate any group. That would turn Everyone into cluster-admin.
+# Kubernetes access by Twingate group: Everyone can view this namespace, and the
+# admin group is cluster-admin. Don't give Everyone edit: it can read the
+# Twingate tokens here and run pods as the Gateway, which leads to cluster-admin.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:

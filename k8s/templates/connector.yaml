@@ -1,10 +1,4 @@
-# The operator registers this Connector in the Remote Network named by
-# operator.twingateOperator.remoteNetworkName, issues its tokens into a Secret,
-# runs its Deployment, and keeps the image current. Nothing else here creates a
-# Connector, so the Admin Console should show exactly one.
-#
-# The operator labels the Connector pod connector.twingate.com/name: <metadata.name>,
-# which the Connector metrics Service in apps/grafana.yaml selects on.
+# The operator creates and runs this Connector in the chart's Remote Network.
 apiVersion: twingate.com/v1beta
 kind: TwingateConnector
 metadata:
@@ -18,9 +12,7 @@ spec:
     provider: dockerhub
     schedule: "0 0 * * *"
   containerExtra:
-    # Appended to the operator's own env. The Connector tokens arrive separately
-    # through envFrom, so nothing here can clobber them.
     env:
-      # Defaults to 0, which disables the metrics server entirely.
+      # Turns on the metrics Prometheus scrapes. Off by default.
       - name: TWINGATE_METRICS_PORT
         value: "9090"

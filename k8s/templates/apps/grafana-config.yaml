@@ -13,9 +13,7 @@ data:
       - job_name: gateway
         static_configs:
           - targets: ["twingate-in-a-cluster-gateway-metrics:9090"]
-            # The official Gateway dashboard filters on container="gateway", a
-            # label the Prometheus Operator adds from pod discovery. A static
-            # scrape has to set it itself.
+            # The Gateway dashboard filters on this label.
             labels:
               container: gateway
       - job_name: connector
@@ -37,8 +35,6 @@ data:
         uid: prometheus
         url: http://prometheus:9090
         isDefault: true
-  # Loads every dashboard in /etc/dashboards, kept out of the provisioning
-  # directory so Grafana does not try to read this file as a dashboard.
   dashboards.yaml: |
     apiVersion: 1
     providers:
@@ -48,10 +44,7 @@ data:
         options:
           path: /etc/dashboards
 ---
-# The Connector dashboard, the same as docker/dashboards/connector.json. Helm
-# cannot read files outside the chart, so it is copied here. The Gateway
-# dashboard comes from the Gateway chart itself (operator.gateway.metrics in
-# values.yaml).
+# Copy of docker/dashboards/connector.json. Keep the two in sync.
 apiVersion: v1
 kind: ConfigMap
 metadata:
