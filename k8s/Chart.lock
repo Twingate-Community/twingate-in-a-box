@@ -1,0 +1,6 @@
+dependencies:
+- name: twingate-operator
+  repository: oci://ghcr.io/twingate/helmcharts
+  version: 3.0.2
+digest: sha256:e7ee079d967bdafdb5cd80de6c5a039955172667142f6c31b72301b6ec2b9c7e
+generated: "2026-11-18T13:45:00.022858-05:00"
