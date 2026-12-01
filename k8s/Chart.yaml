@@ -14,10 +14,14 @@ keywords:
   - connector
   - gateway
 
+# To render without a cluster, also pass a CA name:
+#   helm template twingate-in-a-cluster . -n twingate-in-a-cluster \
+#     --set operator.twingateOperator.apiKey=x \
+#     --set operator.twingateOperator.network=example \
+#     --set operator.gateway.twingate.network=example \
+#     --set operator.gateway.twingateOperator.gateway.certificateAuthority.name=render-test
 dependencies:
-  # Bundles the Gateway chart 2.0.1 as its own subchart, configured under
-  # operator.gateway in values.yaml. The alias renames the chart, so its values
-  # live under operator: and its labels say "operator".
+  # Includes the Gateway chart, configured under operator.gateway.
   - name: twingate-operator
     alias: operator
     version: 3.0.2
