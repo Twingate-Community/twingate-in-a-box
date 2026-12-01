@@ -1,0 +1,57 @@
+{{- /*
+Checks that stop the install before anything is created. Renders no objects.
+
+lookup returns nothing without cluster access (helm template, --dry-run=client),
+so the operator check only runs on a real install or upgrade.
+*/ -}}
+
+{{- if ne .Release.Namespace (include "tiac.namespace" .) }}
+{{- fail (printf "Install Twingate in a Cluster into the %s namespace: helm install ... -n %s --create-namespace" (include "tiac.namespace" .) (include "tiac.namespace" .)) }}
+{{- end }}
+
+{{- $network := include "tiac.network" . }}
+{{- if ne $network (.Values.operator.gateway.twingate.network | default "") }}
+{{- fail (printf "Set operator.gateway.twingate.network to %q as well. The Gateway validates tokens for that network and Helm cannot pass the value down for you." $network) }}
+{{- end }}
+{{- $_ := required "Set operator.twingateOperator.apiKey to a Twingate API token with Read, Write and Provision permissions." .Values.operator.twingateOperator.apiKey }}
+
+{{- /*
+The operator watches every namespace by default and runs without kopf peering
+(--standalone), so a second one would also reconcile the chart's resources: two
+Connectors, duplicate Resources and finalizers fought over. CRDs are cluster-wide
+too, so even a namespace-scoped operator would share the chart's CRD version.
+Detected by image, because a chart alias changes the labels.
+*/ -}}
+{{- $deployments := lookup "apps/v1" "Deployment" "" "" }}
+{{- range ($deployments.items | default list) }}
+{{- $annotations := .metadata.annotations | default dict }}
+{{- $ours := and (eq .metadata.namespace $.Release.Namespace) (eq (get $annotations "meta.helm.sh/release-name") $.Release.Name) }}
+{{- $where := printf "%s/%s" .metadata.namespace .metadata.name }}
+{{- if not $ours }}
+{{- range .spec.template.spec.containers }}
+{{- if contains "twingate/kubernetes-operator" .image }}
+{{- fail (printf "This cluster already runs the Twingate Kubernetes Operator (Deployment %s). Twingate in a Cluster needs a cluster without one, because two operators would both manage the same Twingate resources. Use a spare cluster. See 'Clusters that already run the Twingate operator' in k8s/README.md." $where) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+
+{{- /*
+Helm installs CRDs only when they are missing, so CRDs left behind by an older
+operator stay in place. The API server then silently drops fields they lack:
+pre-3.0 CRDs have no downstream on TwingateResource, and the Web Apps would be
+served as plain http on 443 with no error anywhere. Helm installs CRDs before
+rendering templates, so on a clean cluster this finds the chart's own.
+*/ -}}
+{{- $crd := lookup "apiextensions.k8s.io/v1" "CustomResourceDefinition" "" "twingateresources.twingate.com" }}
+{{- if $crd }}
+{{- $current := false }}
+{{- range $crd.spec.versions }}
+{{- if dig "schema" "openAPIV3Schema" "properties" "spec" "properties" "downstream" "" . }}
+{{- $current = true }}
+{{- end }}
+{{- end }}
+{{- if not $current }}
+{{- fail "This cluster has Twingate CRDs from an older operator, which Helm will not replace. Delete them, then install again: kubectl get crd -o name | grep twingate.com | xargs kubectl delete" }}
+{{- end }}
+{{- end }}

@@ -1,0 +1,11 @@
+# Created empty: the operator can name a group but not add members. Its members
+# get cluster-admin (rbac.yaml) and Grafana's Admin role, so adding yourself in
+# the Admin Console is how you watch access change.
+apiVersion: twingate.com/v1beta
+kind: TwingateGroup
+metadata:
+  name: admins
+  labels:
+    {{- include "tiac.labels" . | nindent 4 }}
+spec:
+  name: {{ .Values.adminGroup | quote }}

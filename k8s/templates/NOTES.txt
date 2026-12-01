@@ -1,0 +1,43 @@
+Twingate in a Cluster is installing. The operator now builds everything in your
+Twingate tenant. Watch it register each object (the ID columns fill in):
+
+  kubectl -n {{ .Release.Namespace }} get twingate
+
+Once the Connector shows as connected in the Admin Console, open the Twingate
+Client on your own machine.
+{{- if .Values.tls }}
+
+The web apps are served by the Gateway's own CA. Trust it on the machine you
+browse from before opening them:
+
+  kubectl -n {{ .Release.Namespace }} get secret {{ include "tiac.gatewayName" . }}-tls \
+    -o jsonpath='{.data.ca\.crt}' | base64 -d > twingate-in-a-cluster-ca.pem
+
+  macOS:   sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain twingate-in-a-cluster-ca.pem
+  Linux:   sudo cp twingate-in-a-cluster-ca.pem /usr/local/share/ca-certificates/twingate-in-a-cluster-ca.crt && sudo update-ca-certificates
+  Windows: certutil -addstore -f Root twingate-in-a-cluster-ca.pem   (elevated prompt)
+
+Its private key was discarded when the certificate was made, so it can sign
+nothing else. Remove it when you are done anyway.
+{{- end }}
+
+Web apps:
+  {{ include "tiac.webAppURL" (dict "ctx" . "name" "echo") }}/headers   identity headers and the signed token
+{{- if .Values.apps.grafana }}
+  {{ include "tiac.webAppURL" (dict "ctx" . "name" "grafana") }}           signed in from your token, no password
+{{- end }}
+
+Kubernetes, as yourself:
+  1. In the Client, hover "{{ .Values.operator.gateway.twingateOperator.kubernetesResource.name }}" and click
+     Sync Kubernetes Configuration. It adds a context to ~/.kube/config.
+  2. kubectl --context <that context> auth whoami     # your Twingate email and groups
+  3. kubectl --context <that context> -n {{ .Release.Namespace }} get twingate   # allowed: Everyone can view here
+  4. kubectl --context <that context> -n kube-system get pods   # denied: and nowhere else
+  5. Add yourself to "{{ .Values.adminGroup }}" in the Admin Console,
+     reconnect the Client, and run step 4 again. Now it is allowed.
+
+To remove everything, here and in your tenant:
+
+  helm uninstall {{ .Release.Name }} -n {{ .Release.Namespace }}
+
+The Remote Network "{{ .Values.operator.twingateOperator.remoteNetworkName }}" is yours and stays.
