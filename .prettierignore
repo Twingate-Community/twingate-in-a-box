@@ -1,0 +1,3 @@
+# Helm templates are Go templates, not YAML. Prettier rewrites {{ }} into YAML
+# flow maps and breaks them.
+k8s/templates/
