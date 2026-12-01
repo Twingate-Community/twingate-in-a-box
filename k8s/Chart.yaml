@@ -1,0 +1,24 @@
+apiVersion: v2
+name: twingate-in-a-cluster
+description: >-
+  Twingate in a Cluster. Installs the Twingate Kubernetes Operator with a
+  Connector, a Gateway and demo web apps, and the operator registers them all
+  in your Twingate tenant.
+type: application
+version: 0.1.0
+home: https://github.com/Twingate-Community/twingate-in-a-box
+keywords:
+  - twingate
+  - zero-trust
+  - privileged-access
+  - connector
+  - gateway
+
+dependencies:
+  # Bundles the Gateway chart 2.0.1 as its own subchart, configured under
+  # operator.gateway in values.yaml. The alias renames the chart, so its values
+  # live under operator: and its labels say "operator".
+  - name: twingate-operator
+    alias: operator
+    version: 3.0.2
+    repository: oci://ghcr.io/twingate/helmcharts
