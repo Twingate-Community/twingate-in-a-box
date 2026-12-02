@@ -1,0 +1,9 @@
+# Created empty. Add members in the Admin Console.
+apiVersion: twingate.com/v1beta
+kind: TwingateGroup
+metadata:
+  name: admins
+  labels:
+    {{- include "tiac.labels" . | nindent 4 }}
+spec:
+  name: {{ .Values.adminGroup | quote }}

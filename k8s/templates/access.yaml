@@ -1,0 +1,43 @@
+{{- /*
+Who can reach each Resource. The admin group needs its own grants on the
+cluster and Grafana: the Gateway only passes on groups that grant access.
+*/ -}}
+{{- $grants := list
+  (dict "key" "cluster" "resource" (include "tiac.kubernetesResourceName" .) "admins" true)
+  (dict "key" "echo" "resource" (include "tiac.serviceResourceName" "echo") "admins" false)
+}}
+{{- if .Values.apps.grafana }}
+{{- $grants = append $grants (dict "key" "grafana" "resource" (include "tiac.serviceResourceName" "grafana") "admins" true) }}
+{{- end }}
+{{- range $grants }}
+---
+apiVersion: twingate.com/v1beta
+kind: TwingateResourceAccess
+metadata:
+  name: {{ .key }}-everyone
+  labels:
+    {{- include "tiac.labels" $ | nindent 4 }}
+spec:
+  resourceRef:
+    name: {{ .resource }}
+    namespace: {{ include "tiac.namespace" $ }}
+  principalExternalRef:
+    type: group
+    name: Everyone
+{{- if .admins }}
+---
+apiVersion: twingate.com/v1beta
+kind: TwingateResourceAccess
+metadata:
+  name: {{ .key }}-admins
+  labels:
+    {{- include "tiac.labels" $ | nindent 4 }}
+spec:
+  resourceRef:
+    name: {{ .resource }}
+    namespace: {{ include "tiac.namespace" $ }}
+  groupRef:
+    name: admins
+    namespace: {{ include "tiac.namespace" $ }}
+{{- end }}
+{{- end }}

@@ -1,0 +1,52 @@
+{{- /*
+Deletes the chart's Twingate objects on uninstall, while the operator is still
+running to remove them from Twingate. Twingate refuses to delete anything still
+in use, so the steps run in dependency order, one init container each (the
+kubectl image has no shell). Runs before the operator chart's own cleanup Job,
+which would fail deleting the Gateway while Web Apps still use it.
+*/ -}}
+{{- define "tiac.teardownStep" -}}
+- name: {{ .name }}
+  image: {{ .ctx.Values.images.kubectl }}
+  args:
+    {{- toYaml .args | nindent 4 }}
+  securityContext:
+    {{- include "tiac.containerSecurityContext" .ctx | nindent 4 }}
+    readOnlyRootFilesystem: true
+{{- end }}
+{{- define "tiac.deleteAll" -}}
+{{- list "delete" . "--all" "--ignore-not-found" "--timeout=120s" | toJson }}
+{{- end }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: twingate-in-a-cluster-teardown
+  labels:
+    {{- include "tiac.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/hook: pre-delete
+    # After the hook RBAC (-10), before the operator's cleanup Job (0).
+    helm.sh/hook-weight: "-5"
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 1
+  template:
+    metadata:
+      labels:
+        {{- include "tiac.labels" . | nindent 8 }}
+    spec:
+      serviceAccountName: twingate-in-a-cluster-hooks
+      restartPolicy: Never
+      securityContext:
+        {{- include "tiac.podSecurityContext" . | nindent 8 }}
+        runAsUser: 65532
+      initContainers:
+        {{- include "tiac.teardownStep" (dict "ctx" . "name" "access" "args" (include "tiac.deleteAll" "twingateresourceaccesses" | fromJsonArray)) | nindent 8 }}
+        # Unpublish the Services first, or the operator recreates their Resources.
+        {{- include "tiac.teardownStep" (dict "ctx" . "name" "unpublish" "args" (list "annotate" "services" "--selector=app.kubernetes.io/part-of=twingate-in-a-cluster" "resource.twingate.com=false" "--overwrite")) | nindent 8 }}
+        {{- include "tiac.teardownStep" (dict "ctx" . "name" "resources" "args" (include "tiac.deleteAll" "twingateresources" | fromJsonArray)) | nindent 8 }}
+        {{- include "tiac.teardownStep" (dict "ctx" . "name" "gateways" "args" (include "tiac.deleteAll" "twingategateways" | fromJsonArray)) | nindent 8 }}
+        {{- include "tiac.teardownStep" (dict "ctx" . "name" "cas" "args" (include "tiac.deleteAll" "twingatecertificateauthorities" | fromJsonArray)) | nindent 8 }}
+        {{- include "tiac.teardownStep" (dict "ctx" . "name" "connectors" "args" (include "tiac.deleteAll" "twingateconnectors" | fromJsonArray)) | nindent 8 }}
+      containers:
+        {{- include "tiac.teardownStep" (dict "ctx" . "name" "groups" "args" (include "tiac.deleteAll" "twingategroups" | fromJsonArray)) | nindent 8 }}

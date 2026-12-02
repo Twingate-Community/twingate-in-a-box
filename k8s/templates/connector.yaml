@@ -1,0 +1,18 @@
+# The operator creates and runs this Connector in the chart's Remote Network.
+apiVersion: twingate.com/v1beta
+kind: TwingateConnector
+metadata:
+  name: twingate-in-a-cluster-connector
+  labels:
+    {{- include "tiac.labels" . | nindent 4 }}
+spec:
+  # The name shown in the Admin Console.
+  name: tiac-connector
+  imagePolicy:
+    provider: dockerhub
+    schedule: "0 0 * * *"
+  containerExtra:
+    env:
+      # Turns on the metrics Prometheus scrapes. Off by default.
+      - name: TWINGATE_METRICS_PORT
+        value: "9090"

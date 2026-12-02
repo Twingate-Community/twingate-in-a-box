@@ -1,0 +1,46 @@
+{{- $step := 0 -}}
+Twingate in a Cluster is installing. Using the admin context you installed with:
+
+{{ $step = add1 $step }}{{ $step }}. Check that everything is up. Every Twingate object should get an ID, and
+   the Connector should show as connected in the Admin Console.
+
+     kubectl -n {{ .Release.Namespace }} get pods
+     kubectl -n {{ .Release.Namespace }} get twingate
+{{- if .Values.tls }}
+
+{{ $step = add1 $step }}{{ $step }}. Trust the Gateway's CA on this machine, then restart your browser.
+   See the README for Windows.
+
+     kubectl -n {{ .Release.Namespace }} get secret {{ include "tiac.gatewayName" . }}-tls \
+       -o jsonpath='{.data.ca\.crt}' | base64 -d > twingate-in-a-cluster-ca.pem
+
+   macOS:
+     sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain twingate-in-a-cluster-ca.pem
+   Linux:
+     sudo cp twingate-in-a-cluster-ca.pem /usr/local/share/ca-certificates/twingate-in-a-cluster-ca.crt && sudo update-ca-certificates
+{{- end }}
+
+Then, through Twingate:
+
+{{ $step = add1 $step }}{{ $step }}. Sign in to the Twingate Client. Hover "{{ .Values.operator.gateway.twingateOperator.kubernetesResource.name }}" and click
+   Sync Kubernetes Configuration, then:
+
+     kubectl config use-context twingate-twingate-in-a-cluster
+     kubectl auth whoami                              # your Twingate email and groups
+     kubectl -n {{ .Release.Namespace }} get twingate    # allowed
+     kubectl -n kube-system get pods                  # denied
+
+{{ $step = add1 $step }}{{ $step }}. Open the web apps:
+
+     {{ include "tiac.webAppURL" (dict "ctx" . "name" "echo") }}/headers
+{{- if .Values.apps.grafana }}
+     {{ include "tiac.webAppURL" (dict "ctx" . "name" "grafana") }}
+{{- end }}
+
+{{ $step = add1 $step }}{{ $step }}. Add yourself to "{{ .Values.adminGroup }}" in the Admin Console, reconnect
+   the Client, and run the kube-system command again. Now it is allowed.
+
+To uninstall, switch back to your admin context first:
+
+  kubectl config use-context <your admin context>
+  helm uninstall {{ .Release.Name }} -n {{ .Release.Namespace }}

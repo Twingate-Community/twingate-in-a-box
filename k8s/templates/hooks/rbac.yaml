@@ -1,0 +1,47 @@
+{{- /* Permissions for the teardown Job, created just before it runs. */ -}}
+{{- define "tiac.hookAnnotations" -}}
+helm.sh/hook: pre-delete
+helm.sh/hook-weight: "-10"
+helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+{{- end }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: twingate-in-a-cluster-hooks
+  labels:
+    {{- include "tiac.labels" . | nindent 4 }}
+  annotations:
+    {{- include "tiac.hookAnnotations" . | nindent 4 }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: twingate-in-a-cluster-hooks
+  labels:
+    {{- include "tiac.labels" . | nindent 4 }}
+  annotations:
+    {{- include "tiac.hookAnnotations" . | nindent 4 }}
+rules:
+  - apiGroups: ["twingate.com"]
+    resources: ["*"]
+    verbs: ["get", "list", "watch", "delete"]
+  - apiGroups: [""]
+    resources: ["services"]
+    verbs: ["get", "list", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: twingate-in-a-cluster-hooks
+  labels:
+    {{- include "tiac.labels" . | nindent 4 }}
+  annotations:
+    {{- include "tiac.hookAnnotations" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: twingate-in-a-cluster-hooks
+subjects:
+  - kind: ServiceAccount
+    name: twingate-in-a-cluster-hooks
+    namespace: {{ .Release.Namespace }}

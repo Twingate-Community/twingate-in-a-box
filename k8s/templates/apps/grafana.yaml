@@ -1,0 +1,201 @@
+{{- if .Values.apps.grafana }}
+{{- $grafana := dict "ctx" . "app" "grafana" }}
+{{- $prometheus := dict "ctx" . "app" "prometheus" }}
+# Signs users in from the Twingate token. https://www.twingate.com/docs/web-app-grafana
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: grafana
+  labels:
+    {{- include "tiac.appLabels" $grafana | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "tiac.appSelector" $grafana | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "tiac.appLabels" $grafana | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        {{- include "tiac.podSecurityContext" . | nindent 8 }}
+        runAsUser: 472
+        fsGroup: 472
+      containers:
+        - name: grafana
+          image: {{ .Values.images.grafana }}
+          env:
+            - name: GF_AUTH_JWT_ENABLED
+              value: "true"
+            - name: GF_AUTH_JWT_HEADER_NAME
+              value: X-JWT-Assertion
+            - name: GF_AUTH_JWT_USERNAME_ATTRIBUTE_PATH
+              value: user.username
+            - name: GF_AUTH_JWT_EMAIL_ATTRIBUTE_PATH
+              value: user.email
+            - name: GF_AUTH_JWT_AUTO_SIGN_UP
+              value: "true"
+            - name: GF_AUTH_DISABLE_LOGIN_FORM
+              value: "true"
+            # Admin group members are Admins, everyone else is a Viewer.
+            - name: GF_AUTH_JWT_ROLE_ATTRIBUTE_PATH
+              value: {{ printf "contains(user.groups[*], '%s') && 'Admin' || 'Viewer'" .Values.adminGroup | quote }}
+            # Twingate's public keys, to verify the token.
+            - name: GF_AUTH_JWT_JWK_SET_URL
+              value: {{ printf "https://%s.%s/api/v1/jwk/ec" (include "tiac.network" .) (.Values.operator.twingateOperator.host | default "twingate.com") | quote }}
+          ports:
+            - name: http
+              containerPort: 3000
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {memory: 512Mi}
+          securityContext:
+            {{- include "tiac.containerSecurityContext" . | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/grafana
+            - name: provisioning
+              mountPath: /etc/grafana/provisioning/datasources/prometheus.yaml
+              subPath: datasource.yaml
+            - name: provisioning
+              mountPath: /etc/grafana/provisioning/dashboards/twingate.yaml
+              subPath: dashboards.yaml
+            - name: dashboards
+              mountPath: /etc/dashboards
+      volumes:
+        - name: data
+          emptyDir: {}
+        - name: provisioning
+          configMap:
+            name: grafana-provisioning
+        # The Connector dashboard and the Gateway chart's own.
+        - name: dashboards
+          projected:
+            sources:
+              - configMap:
+                  name: grafana-dashboards
+              - configMap:
+                  name: {{ include "tiac.gatewayName" . }}-config-dashboard
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: grafana
+  labels:
+    {{- include "tiac.appLabels" $grafana | nindent 4 }}
+  annotations:
+    {{- include "tiac.webAppAnnotations" (dict "ctx" . "name" "grafana" "headers" (dict "X-JWT-Assertion" "{{jwt}}")) | nindent 4 }}
+spec:
+  selector:
+    {{- include "tiac.appSelector" $grafana | nindent 4 }}
+  ports:
+    - name: http
+      port: 3000
+      targetPort: http
+---
+# Scrapes the Gateway and Connector metrics for Grafana.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: prometheus
+  labels:
+    {{- include "tiac.appLabels" $prometheus | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "tiac.appSelector" $prometheus | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "tiac.appLabels" $prometheus | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        {{- include "tiac.podSecurityContext" . | nindent 8 }}
+        runAsUser: 65534
+        fsGroup: 65534
+      containers:
+        - name: prometheus
+          image: {{ .Values.images.prometheus }}
+          args:
+            - --config.file=/etc/prometheus/prometheus.yml
+            - --storage.tsdb.path=/prometheus
+            - --storage.tsdb.retention.time=2d
+          ports:
+            - name: http
+              containerPort: 9090
+          readinessProbe:
+            httpGet:
+              path: /-/ready
+              port: http
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {memory: 512Mi}
+          securityContext:
+            {{- include "tiac.containerSecurityContext" . | nindent 12 }}
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - name: config
+              mountPath: /etc/prometheus/prometheus.yml
+              subPath: prometheus.yml
+            - name: data
+              mountPath: /prometheus
+      volumes:
+        - name: config
+          configMap:
+            name: prometheus
+        - name: data
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: prometheus
+  labels:
+    {{- include "tiac.appLabels" $prometheus | nindent 4 }}
+spec:
+  selector:
+    {{- include "tiac.appSelector" $prometheus | nindent 4 }}
+  ports:
+    - name: http
+      port: 9090
+      targetPort: http
+---
+# Metrics Services. The Gateway's own Service doesn't expose its metrics port,
+# and the Connector has no Service.
+apiVersion: v1
+kind: Service
+metadata:
+  name: twingate-in-a-cluster-gateway-metrics
+  labels:
+    {{- include "tiac.labels" . | nindent 4 }}
+spec:
+  selector:
+    app.kubernetes.io/name: gateway
+    app.kubernetes.io/instance: {{ .Release.Name }}
+  ports:
+    - name: metrics
+      port: 9090
+      targetPort: 9090
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: twingate-in-a-cluster-connector-metrics
+  labels:
+    {{- include "tiac.labels" . | nindent 4 }}
+spec:
+  selector:
+    connector.twingate.com/name: twingate-in-a-cluster-connector
+  ports:
+    - name: metrics
+      port: 9090
+      targetPort: 9090
+{{- end }}

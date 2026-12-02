@@ -22,3 +22,7 @@ ssh-ca.pub
 .env
 
 .DS_Store
+# Helm dependencies pulled by helm dependency build, and packaged charts
+k8s/charts/
+k8s/Chart.lock
+*.tgz

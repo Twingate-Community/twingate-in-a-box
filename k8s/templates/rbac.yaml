@@ -1,0 +1,33 @@
+# Kubernetes access by Twingate group: Everyone can view this namespace, and the
+# admin group is cluster-admin. Don't give Everyone edit: it can read the
+# Twingate tokens here and run pods as the Gateway, which leads to cluster-admin.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: twingate-in-a-cluster-everyone-view
+  namespace: {{ include "tiac.namespace" . }}
+  labels:
+    {{- include "tiac.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: view
+subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: Group
+    name: Everyone
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: twingate-in-a-cluster-admins
+  labels:
+    {{- include "tiac.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cluster-admin
+subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: Group
+    name: {{ .Values.adminGroup | quote }}
