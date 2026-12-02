@@ -46,8 +46,7 @@ You also need your network name: the `<network>` in your admin console url. Exam
 export TG_API_TOKEN=<token>
 export TG_NETWORK=<network>
 
-helm dependency build k8s
-helm install twingate-in-a-cluster ./k8s \
+helm install twingate-in-a-cluster oci://ghcr.io/twingate-community/charts/twingate-in-a-cluster \
   -n twingate-in-a-cluster --create-namespace \
   --set operator.twingateOperator.apiKey="$TG_API_TOKEN" \
   --set operator.twingateOperator.network="$TG_NETWORK" \
@@ -56,6 +55,11 @@ helm install twingate-in-a-cluster ./k8s \
 
 The network name goes in twice, and both values must match. When the install finishes,
 Helm prints the steps below with your values filled in.
+
+This installs the latest release. To pin one, add `--version <version>`.
+
+To install from a clone instead, run `helm dependency build k8s` and use `./k8s` in
+place of the `oci://` address.
 
 To skip trusting a CA in step 2, add `--set tls=false`. The web apps are then served over
 `http://`, still encrypted inside the Twingate tunnel. `kubectl` access works the same
