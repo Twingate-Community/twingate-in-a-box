@@ -7,9 +7,6 @@ description: >-
 type: application
 version: 0.1.0
 home: https://github.com/Twingate-Community/twingate-in-a-box
-# Becomes org.opencontainers.image.source, which links the GHCR package to the repo.
-sources:
-  - https://github.com/Twingate-Community/twingate-in-a-box
 keywords:
   - twingate
   - zero-trust
