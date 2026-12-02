@@ -5,8 +5,11 @@ description: >-
   Connector, a Gateway and demo web apps, and the operator registers them all
   in your Twingate tenant.
 type: application
-version: 0.1.0
+version: 0.1.0-rc.1
 home: https://github.com/Twingate-Community/twingate-in-a-box
+# Becomes org.opencontainers.image.source, which links the GHCR package to the repo.
+sources:
+  - https://github.com/Twingate-Community/twingate-in-a-box
 keywords:
   - twingate
   - zero-trust

@@ -109,6 +109,7 @@ kubectl config use-context twingate-twingate-in-a-cluster
 kubectl auth whoami                                # your Twingate email and groups
 kubectl -n twingate-in-a-cluster get twingate      # allowed
 kubectl -n kube-system get pods                    # denied
+kubectl -n twingate-in-a-cluster exec deploy/grafana -- id   # denied
 ```
 
 ### 4. Open the web apps
@@ -123,10 +124,39 @@ With `tls=false`, use `http://` in these addresses.
 
 1. In the Admin Console, add yourself to **Twingate in a Cluster Admins**.
 2. Reconnect the Client.
-3. Run the `kube-system` command again. It now succeeds.
+3. Run the `kube-system` and `exec` commands again. They now succeed.
 4. Reload Grafana. You are now an **Admin**.
 
-Remove yourself from the group and reconnect to go back to the read-only roles.
+Remove yourself from the group and reconnect to go back to the read-only roles. Stay in it
+for step 6.
+
+### 6. Record a shell session
+
+The Gateway records every `kubectl exec` that goes through Twingate, keystrokes and output,
+along with who ran it. As a member of the admin group, open a shell in the Grafana pod:
+
+```bash
+kubectl -n twingate-in-a-cluster exec -it deploy/grafana -- bash
+```
+
+Then run a few commands so the recording has something in it, and exit:
+
+```bash
+whoami
+hostname
+cat /etc/os-release
+ls -la /etc/grafana
+env | grep GF_AUTH
+exit
+```
+
+Commands run without a shell are recorded too:
+
+```bash
+kubectl -n twingate-in-a-cluster exec deploy/grafana -- ps aux
+```
+
+This step needs Grafana, so it is skipped with `--set apps.grafana=false`.
 
 ## Settings
 

@@ -29,6 +29,9 @@ Then, through Twingate:
      kubectl auth whoami                              # your Twingate email and groups
      kubectl -n {{ .Release.Namespace }} get twingate    # allowed
      kubectl -n kube-system get pods                  # denied
+{{- if .Values.apps.grafana }}
+     kubectl -n {{ .Release.Namespace }} exec deploy/grafana -- id   # denied
+{{- end }}
 
 {{ $step = add1 $step }}{{ $step }}. Open the web apps:
 
@@ -38,7 +41,15 @@ Then, through Twingate:
 {{- end }}
 
 {{ $step = add1 $step }}{{ $step }}. Add yourself to "{{ .Values.adminGroup }}" in the Admin Console, reconnect
-   the Client, and run the kube-system command again. Now it is allowed.
+   the Client, and run the denied commands again. Now they are allowed.
+{{- if .Values.apps.grafana }}
+
+{{ $step = add1 $step }}{{ $step }}. Still in the admin group, open a shell. The Gateway records the session:
+
+     kubectl -n {{ .Release.Namespace }} exec -it deploy/grafana -- bash
+
+   Run a few commands, such as whoami, hostname and cat /etc/os-release, then exit.
+{{- end }}
 
 To uninstall, switch back to your admin context first:
 
