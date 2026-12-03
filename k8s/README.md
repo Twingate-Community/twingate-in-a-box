@@ -156,7 +156,33 @@ Commands run without a shell are recorded too:
 kubectl -n twingate-in-a-cluster exec deploy/grafana -- ps aux
 ```
 
-This step needs Grafana, so it is skipped with `--set apps.grafana=false`.
+### 7. Play a session back
+
+The Gateway writes each recording to its log as an
+[asciicast](https://docs.asciinema.org/manual/asciicast/v2/). Both commands below need
+[jq](https://jqlang.org/). List the recorded sessions, with start time, user and command:
+
+```bash
+kubectl -n twingate-in-a-cluster logs deploy/twingate-in-a-cluster-gateway | jq -rR 'fromjson? | select(.logger=="session_recording" and .asciicast_sequence_num==1) | .asciicast | split("\n")[0] | fromjson | [(.timestamp|todate), .user, .command] | @tsv' | cat -n
+```
+
+Set `N` to a number from the list, or `0` for the latest, and save that session to
+`session_<N>.cast`:
+
+```bash
+N=0
+kubectl -n twingate-in-a-cluster logs deploy/twingate-in-a-cluster-gateway | jq -nrR --argjson n "$N" 'reduce (inputs|fromjson?|select(.logger=="session_recording")) as $r ([]; if $r.asciicast_sequence_num==1 then .+[[$r]] else .[-1]+=[$r] end) | .[$n-1] | map(.asciicast|split("\n")) | .[0][0], (.[][1:][]|select(.!=""))' > "session_${N}.cast"
+```
+
+Open the session player in the Admin Console at
+`https://<network>.twingate.com/sessionplayer` and load the file. To print the session
+to the terminal instead, for copying and pasting, leave off `> "session_${N}.cast"`.
+
+Recordings live only in the Gateway's log, so they are gone when the Gateway pod is
+replaced, such as by `helm upgrade`. If two sessions run at the same time, their recordings
+can get mixed together.
+
+Steps 6 and 7 need Grafana, so they are skipped with `--set apps.grafana=false`.
 
 ## Settings
 
