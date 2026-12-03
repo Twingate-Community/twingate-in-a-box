@@ -49,6 +49,13 @@ Then, through Twingate:
      kubectl -n {{ .Release.Namespace }} exec -it deploy/grafana -- bash
 
    Run a few commands, such as whoami, hostname and cat /etc/os-release, then exit.
+
+{{ $step = add1 $step }}{{ $step }}. Play it back. This saves the latest session to session_0.cast (needs jq). Load it
+   into the session player at https://{{ include "tiac.network" . }}.{{ .Values.operator.twingateOperator.host | default "twingate.com" }}/sessionplayer.
+   The README shows how to list sessions and pick an older one.
+
+     N=0
+     kubectl -n {{ .Release.Namespace }} logs deploy/{{ include "tiac.gatewayName" . }} | jq -nrR --argjson n "$N" 'reduce (inputs|fromjson?|select(.logger=="session_recording")) as $r ([]; if $r.asciicast_sequence_num==1 then .+[[$r]] else .[-1]+=[$r] end) | .[$n-1] | map(.asciicast|split("\n")) | .[0][0], (.[][1:][]|select(.!=""))' > "session_${N}.cast"
 {{- end }}
 
 To uninstall, switch back to your admin context first:
